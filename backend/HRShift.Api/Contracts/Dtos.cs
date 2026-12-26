@@ -1,0 +1,10 @@
+using System.ComponentModel.DataAnnotations;
+namespace HRShift.Api.Contracts;
+public record RegisterRequest([Required, StringLength(100)] string FullName, [Required, EmailAddress, StringLength(200)] string Email, [Required, StringLength(100, MinimumLength = 8)] string Password, [StringLength(20)] string? Phone);
+public record LoginRequest([Required] string Email, [Required] string Password);
+public record RefreshRequest([Required] string RefreshToken);
+public record UserDto(int Id, string Email, string FullName, string EmployeeCode, string Role, string Status, string? Department);
+public record AuthResponse(string AccessToken, string RefreshToken, UserDto User);
+public record StatusRequest([Required] string Status);
+public record RoleRequest([Required] string Role);
+public record Paged<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);

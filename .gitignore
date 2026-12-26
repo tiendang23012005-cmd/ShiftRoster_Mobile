@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+*.user
+mobile/build/
+mobile/.dart_tool/
