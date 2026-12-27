@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../schedules/screens/my_schedule_screen.dart';
+import '../../schedules/screens/schedule_manage_screen.dart';
 import '../../users/screens/users_screen.dart';
 
 typedef Item = (String, String, IconData, Color);
@@ -15,7 +17,7 @@ const stats = <String, List<Item>>{
 const actions = <String, List<Item>>{
   'Employee': [('Chấm công', '6', Icons.qr_code_scanner, C.teal), ('Lịch làm', '2', Icons.calendar_month, C.navy), ('Nghỉ phép', '3', Icons.beach_access, C.amber), ('Đổi ca', '7', Icons.swap_horiz, C.violet), ('Phiếu lương', '8', Icons.payments, C.teal), ('Hỏi đáp', '9', Icons.chat_bubble, C.navy)],
   'HR': [('Xếp lịch', '2', Icons.calendar_month, C.navy), ('Duyệt nghỉ', '3', Icons.task_alt, C.amber), ('Mã QR', '6', Icons.qr_code, C.teal), ('Bảng lương', '8', Icons.payments, C.violet), ('Tài liệu', '5', Icons.folder, C.navy), ('Nhân viên', '3', Icons.badge, C.teal)],
-  'Admin': [('Phân quyền', '', Icons.admin_panel_settings, C.navy), ('Tài liệu', '5', Icons.folder, C.teal), ('Bảng lương', '8', Icons.payments, C.violet), ('Báo cáo', '11', Icons.insights, C.amber)],
+  'Admin': [('Phân quyền', '', Icons.admin_panel_settings, C.navy), ('Xếp lịch', '2', Icons.calendar_month, C.navy), ('Tài liệu', '5', Icons.folder, C.teal), ('Bảng lương', '8', Icons.payments, C.violet), ('Báo cáo', '11', Icons.insights, C.amber)],
 };
 const roleNames = {'Employee': 'Nhân viên', 'HR': 'Nhân sự', 'Admin': 'Quản trị viên'};
 
@@ -119,7 +121,18 @@ class Dashboard extends StatelessWidget {
                 label: Text(a.$1),
                 padding: const EdgeInsets.all(10),
                 backgroundColor: Colors.white,
-                onPressed: () => a.$2.isEmpty ? openUsers() : toast(context, '${a.$1} sẽ có ở Lượt ${a.$2}.'),
+                onPressed: () {
+                  if (a.$2.isEmpty) {
+                    openUsers();
+                  } else if (a.$2 == '2') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => employee ? const MyScheduleScreen() : const ScheduleManageScreen()),
+                    );
+                  } else {
+                    toast(context, '${a.$1} sẽ có ở Lượt ${a.$2}.');
+                  }
+                },
               ),
           ]),
           heading(employee ? 'Sắp tới' : 'Cần chú ý'),
