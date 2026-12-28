@@ -3,6 +3,8 @@ using HRShift.Api.Common;
 using HRShift.Api.Data;
 using HRShift.Api.Features.Auth;
 using HRShift.Api.Features.Schedules;
+using HRShift.Api.Features.Leaves;
+using HRShift.Api.Features.Notifications;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -18,10 +20,10 @@ builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(cfg.GetConnectio
 builder.Services.AddControllers();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
-builder.Services.AddScoped<INotificationService, FakeNotificationService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<IScheduleQueryService, ScheduleQueryService>();
-builder.Services.AddScoped<ILeaveQueryService, FakeLeaveQueryService>();
+builder.Services.AddScoped<ILeaveQueryService, LeaveQueryService>();
 builder.Services.AddScoped<IPayslipQueryService, FakePayslipQueryService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
