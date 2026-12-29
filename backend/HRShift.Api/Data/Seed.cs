@@ -82,5 +82,51 @@ public static class Seed
                 }
             }
         }
+
+        var employees = await db.Employees
+            .Include(e => e.User)
+            .ToListAsync();
+
+        var currentYear = DateTime.UtcNow.AddHours(7).Year;
+
+        var existingBalances = await db.LeaveBalances
+            .Where(x => x.Year == currentYear)
+            .Select(x => x.EmployeeId)
+            .ToListAsync();
+
+        foreach (var employee in employees)
+        {
+            if (string.IsNullOrWhiteSpace(employee.Position))
+            {
+                employee.Position = employee.EmployeeCode switch
+                {
+                    "AD001" => "Quản trị viên",
+                    "HR001" => "Chuyên viên nhân sự",
+                    "NV001" => "Nhân viên kinh doanh",
+                    "NV002" => "Nhân viên kinh doanh",
+                    _ => employee.Position
+                };
+            }
+
+            if (employee.User.Status != UserStatus.Active)
+                continue;
+
+            if (employee.User.Role != UserRole.Employee &&
+                employee.User.Role != UserRole.HR)
+                continue;
+
+            if (!existingBalances.Contains(employee.Id))
+            {
+                db.LeaveBalances.Add(new LeaveBalance
+                {
+                    EmployeeId = employee.Id,
+                    Year = currentYear,
+                    TotalDays = 12,
+                    UsedDays = 0
+                });
+            }
+        }
+
+        await db.SaveChangesAsync();
     }
 }
