@@ -6,20 +6,23 @@ class NotificationApi {
 
   final ApiClient client;
 
-  Future<List<NotificationModel>> getNotifications() async {
+  Future<NotificationPage> getNotifications({
+    int page = 1,
+    int pageSize = 20,
+    bool unreadOnly = false,
+  }) async {
     final response = await client.dio.get(
       '/notifications',
+      queryParameters: {
+        'page': page,
+        'pageSize': pageSize,
+        'unreadOnly': unreadOnly,
+      },
     );
 
-    final items = response.data as List;
-
-    return items
-        .map(
-          (item) => NotificationModel.fromJson(
-        Map<String, dynamic>.from(item as Map),
-      ),
-    )
-        .toList();
+    return NotificationPage.fromJson(
+      Map<String, dynamic>.from(response.data as Map),
+    );
   }
 
   Future<int> getUnreadCount() async {
