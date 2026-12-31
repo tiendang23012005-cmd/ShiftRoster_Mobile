@@ -1,3 +1,32 @@
+class NotificationPage {
+  final List<NotificationModel> items;
+  final int totalCount;
+  final int unreadCount;
+  final bool hasMore;
+
+  const NotificationPage({
+    required this.items,
+    required this.totalCount,
+    required this.unreadCount,
+    required this.hasMore,
+  });
+
+  factory NotificationPage.fromJson(Map<String, dynamic> json) {
+    return NotificationPage(
+      items: (json['items'] as List)
+          .map(
+            (item) => NotificationModel.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(),
+      totalCount: (json['totalCount'] as num).toInt(),
+      unreadCount: (json['unreadCount'] as num).toInt(),
+      hasMore: json['hasMore'] as bool,
+    );
+  }
+}
+
 class NotificationModel {
   final int id;
   final String title;

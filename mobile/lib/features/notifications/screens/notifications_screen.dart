@@ -28,6 +28,11 @@ class _NotificationsScreenState
   bool refreshing = false;
   bool processing = false;
   bool unreadOnly = false;
+  bool hasMore = false;
+
+  int page = 1;
+  int totalCount = 0;
+  int unreadCount = 0;
 
   String? errorMessage;
 
@@ -43,20 +48,7 @@ class _NotificationsScreenState
     loadNotifications();
   }
 
-  int get unreadCount {
-    return notifications.where((item) => item.isUnread).length;
-  }
-
-  List<NotificationModel> get filteredNotifications {
-    if (!unreadOnly) {
-      return notifications;
-    }
-
-    return notifications
-        .where((item) => item.isUnread)
-        .toList();
-  }
-
+  // Tải lại từ trang đầu (mở màn hình, kéo xuống, đổi bộ lọc)
   Future<void> loadNotifications() async {
     if (refreshing || processing) return;
 
@@ -66,16 +58,18 @@ class _NotificationsScreenState
     });
 
     try {
-      final result = await api.getNotifications();
-
-      result.sort(
-            (a, b) => b.createdAt.compareTo(a.createdAt),
+      final result = await api.getNotifications(
+        unreadOnly: unreadOnly,
       );
 
       if (!mounted) return;
 
       setState(() {
-        notifications = result;
+        notifications = result.items;
+        totalCount = result.totalCount;
+        unreadCount = result.unreadCount;
+        hasMore = result.hasMore;
+        page = 1;
       });
     } catch (e) {
       if (!mounted) return;
@@ -91,6 +85,63 @@ class _NotificationsScreenState
         });
       }
     }
+  }
+
+  Future<void> loadMore() async {
+    if (refreshing || processing || !hasMore) return;
+
+    setState(() {
+      refreshing = true;
+    });
+
+    try {
+      final result = await api.getNotifications(
+        page: page + 1,
+        unreadOnly: unreadOnly,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        // Bỏ mục trùng khi có thông báo mới làm lệch trang
+        final ids = notifications.map((item) => item.id).toSet();
+
+        notifications = [
+          ...notifications,
+          ...result.items.where((item) => !ids.contains(item.id)),
+        ];
+        totalCount = result.totalCount;
+        unreadCount = result.unreadCount;
+        hasMore = result.hasMore;
+        page++;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      showMessage(
+        ApiClient.message(e),
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          refreshing = false;
+        });
+      }
+    }
+  }
+
+  void changeFilter(bool value) {
+    if (refreshing || processing || unreadOnly == value) return;
+
+    setState(() {
+      unreadOnly = value;
+      notifications = [];
+      hasMore = false;
+      loading = true;
+    });
+
+    loadNotifications();
   }
 
   void showMessage(
@@ -140,6 +191,8 @@ class _NotificationsScreenState
       return;
     }
 
+    var success = false;
+
     setState(() {
       processing = true;
     });
@@ -153,8 +206,10 @@ class _NotificationsScreenState
         notifications = notifications
             .map((item) => item.copyWith(isRead: true))
             .toList();
+        unreadCount = 0;
       });
 
+      success = true;
       showMessage(message);
     } catch (e) {
       if (!mounted) return;
@@ -170,12 +225,19 @@ class _NotificationsScreenState
         });
       }
     }
+
+    // Lấy lại danh sách để khớp với máy chủ (bộ lọc chưa đọc)
+    if (success && mounted) {
+      await loadNotifications();
+    }
   }
 
   Future<void> openNotification(
       NotificationModel notification,
       ) async {
     if (processing || refreshing) return;
+
+    var marked = false;
 
     setState(() {
       processing = true;
@@ -185,9 +247,13 @@ class _NotificationsScreenState
       if (notification.isUnread) {
         await api.markAsRead(notification.id);
 
+        marked = true;
+
         if (!mounted) return;
 
         setState(() {
+          if (unreadCount > 0) unreadCount--;
+
           notifications = notifications.map((item) {
             if (item.id == notification.id) {
               return item.copyWith(isRead: true);
@@ -232,6 +298,11 @@ class _NotificationsScreenState
           processing = false;
         });
       }
+    }
+
+    // Đang lọc "Chưa đọc" thì bỏ mục vừa đọc và tải lại cho đúng trang
+    if (marked && unreadOnly && mounted) {
+      await loadNotifications();
     }
   }
 
@@ -419,7 +490,7 @@ class _NotificationsScreenState
                 const SizedBox(height: 5),
 
                 Text(
-                  'Tổng cộng ${notifications.length} thông báo',
+                  'Tổng cộng $totalCount thông báo',
                   style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
@@ -477,13 +548,9 @@ class _NotificationsScreenState
     return Row(
       children: [
         buildFilterButton(
-          title: 'Tất cả (${notifications.length})',
+          title: 'Tất cả ($totalCount)',
           selected: !unreadOnly,
-          onPressed: () {
-            setState(() {
-              unreadOnly = false;
-            });
-          },
+          onPressed: () => changeFilter(false),
         ),
 
         const SizedBox(width: 12),
@@ -491,11 +558,7 @@ class _NotificationsScreenState
         buildFilterButton(
           title: 'Chưa đọc ($unreadCount)',
           selected: unreadOnly,
-          onPressed: () {
-            setState(() {
-              unreadOnly = true;
-            });
-          },
+          onPressed: () => changeFilter(true),
         ),
       ],
     );
@@ -745,7 +808,7 @@ class _NotificationsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final items = filteredNotifications;
+    final items = notifications;
 
     return Scaffold(
       backgroundColor: C.bg,
@@ -796,7 +859,7 @@ class _NotificationsScreenState
           itemCount: 1 +
               (errorMessage != null || items.isEmpty
                   ? 1
-                  : items.length),
+                  : items.length + (hasMore ? 1 : 0)),
           itemBuilder: (context, index) {
             if (index == 0) {
               return Column(
@@ -862,6 +925,13 @@ class _NotificationsScreenState
 
             if (items.isEmpty) {
               return buildEmptyState();
+            }
+
+            if (index > items.length) {
+              return TextButton(
+                onPressed: refreshing || processing ? null : loadMore,
+                child: Text(refreshing ? 'Đang tải...' : 'Tải thêm'),
+              );
             }
 
             return buildNotificationCard(

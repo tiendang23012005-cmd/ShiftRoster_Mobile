@@ -13,26 +13,55 @@ public class NotificationsController(AppDbContext db) : ControllerBase
 {
     private int UserId => int.Parse(User.FindFirst("sub")!.Value);
 
+    // GET /api/notifications?page=1&pageSize=20&unreadOnly=false
     [HttpGet]
-    public async Task<IActionResult> GetNotifications()
+    public async Task<IActionResult> GetNotifications(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] bool unreadOnly = false)
     {
-        var notifications = await db.Notifications
+        page = Math.Clamp(page, 1, 100_000);
+        pageSize = Math.Clamp(pageSize, 1, 50);
+
+        var userId = UserId;
+
+        var mine = db.Notifications
             .AsNoTracking()
-            .Where(x => x.UserId == UserId)
+            .Where(x => x.UserId == userId);
+
+        var totalCount = await mine.CountAsync();
+        var unreadCount = await mine.CountAsync(x => !x.IsRead);
+
+        var query = unreadOnly
+            ? mine.Where(x => !x.IsRead)
+            : mine;
+
+        var notifications = await query
             .OrderByDescending(x => x.CreatedAt)
             .ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
-        var result = notifications.Select(x => new NotificationDto(
-            x.Id,
-            x.Title,
-            x.Message,
-            x.LeaveRequestId,
-            x.IsRead,
-            DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc)
-        ));
+        var items = notifications
+            .Select(x => new NotificationDto(
+                x.Id,
+                x.Title,
+                x.Message,
+                x.LeaveRequestId,
+                x.IsRead,
+                DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc)))
+            .ToList();
 
-        return Ok(result);
+        var filteredCount = unreadOnly ? unreadCount : totalCount;
+
+        return Ok(new NotificationPageDto(
+            items,
+            page,
+            pageSize,
+            totalCount,
+            unreadCount,
+            page * pageSize < filteredCount));
     }
 
     [HttpGet("unread-count")]
